@@ -1,8 +1,9 @@
 // Service worker: la app funciona sin conexión. Los archivos propios se piden primero a la red (para que las
 // correcciones lleguen enseguida) y, si no hay cobertura, se sirven desde la caché.
-const VERSION = 'mf-1.0.0';
-const CORE = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'firebase-config.js', 'js/app.js', 'js/util.js', 'js/foods.js', 'js/recipes.js', 'js/dishes.js', 'js/engine.js', 'js/store.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
-self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
+const VERSION = 'mf-1.0.3';
+const CORE = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'firebase-config.js', 'js/app.js', 'js/util.js', 'js/foods.js', 'js/products.js', 'js/recipes.js', 'js/dishes.js', 'js/engine.js', 'js/store.js', 'js/menu-import.js', 'js/ocr-core.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+// allSettled: si algún archivo opcional no existe (p. ej. products.js), la instalación no falla
+self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => Promise.allSettled(CORE.map(u => c.add(u)))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const req = e.request; if (req.method !== 'GET') return; const url = new URL(req.url);
