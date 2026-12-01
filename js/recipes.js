@@ -1,5 +1,6 @@
 // Biblioteca de recetas propia. Cantidades para 1 RACIÓN DE ADULTO (el niño de 2 años toma `kid` × esa cantidad, por defecto 0,5).
 // kind: 'D' cena, 'L' comida, 'DL' sirve para ambas. main: proteína principal. taper: aguanta bien el táper. freeze: se puede congelar.
+// Las legumbres son solo para COMIDA (kind 'L'): en la cena pesan más y se toleran peor.
 // add: variante para adultos (añadido sobre la misma base).
 const R = (id, name, emoji, kind, main, carb, time, o, ings, steps) => ({ id, name, emoji, kind, main, carb, time, kid: .5, red: false, taper: false, freeze: false, soak: false, ...o, ings, steps });
 const SAL = 'Sin sal añadida para el peque: sazona solo la ración de los adultos al final.';
@@ -58,7 +59,7 @@ export const RECIPES = [
   R('pizza_verduras','Pizza casera de verduras y queso','🍕','D','lacteo','pan',25,{tip:'Corta en trozos pequeños. '+SAL},
     [['masa_pizza',150],['tomate_triturado',60],['queso_rallado',40],['champinon',60],['pimiento',30]],
     ['Precalienta el horno a 220 °C. Extiende la masa en una bandeja.','Cubre con el tomate, las verduras en láminas finas y el queso.','Hornea 12-15 min hasta dorar.']),
-  R('crema_lentejas','Crema de lentejas con verduras','🥣','DL','legumbre',null,45,{taper:true,freeze:true,tip:SAL,add:{t:'Acompaña con pan y una pieza de fruta.',i:[['pan',50]]}},
+  R('crema_lentejas','Crema de lentejas con verduras','🥣','L','legumbre',null,45,{taper:true,freeze:true,tip:SAL,add:{t:'Acompaña con pan y una pieza de fruta.',i:[['pan',50]]}},
     [['lentejas',40],['zanahoria',80],['calabaza',100],['cebolla',30],['patata',40],['aceite',5]],
     ['Lava las lentejas. Trocea las verduras.','Rehoga la cebolla y añade todo con agua que cubra 2 dedos.','Cuece 30 min hasta que las lentejas estén tiernas.','Tritura hasta obtener una crema; ajusta con agua.']),
   R('judias_patata_huevo','Judías verdes con patata y huevo cocido','🫛','D','huevo','patata',30,{taper:true,tip:SAL,add:{t:'Añade pan y un chorrito extra de aceite.',i:[['pan',40],['aceite',3]]}},
@@ -73,7 +74,7 @@ export const RECIPES = [
   R('sopa_verduras_huevo','Sopa de verduras con fideos y huevo','🍜','D','huevo','pasta',25,{tip:SAL,add:{t:'Añade pan integral.',i:[['pan',40]]}},
     [['pasta',30],['huevo',55],['zanahoria',60],['puerro',50],['calabacin',60],['caldo',300],['aceite',4]],
     ['Pica las verduras muy pequeñas y rehógalas 3 min.','Añade el caldo y cuece 10 min.','Incorpora los fideos y el huevo (cocido y picado aparte) y cuece 6 min.']),
-  R('garbanzos_espinacas','Garbanzos con espinacas','🥬','DL','legumbre',null,25,{taper:true,freeze:true,tip:SAL},
+  R('garbanzos_espinacas','Garbanzos con espinacas','🥬','L','legumbre',null,25,{taper:true,freeze:true,tip:SAL},
     [['garbanzos_bote',200],['espinacas',120],['cebolla',40],['tomate_triturado',40],['ajo',3],['aceite',8]],
     ['Sofríe la cebolla y el ajo picados 5 min.','Añade el tomate y las espinacas y cuece 5 min.','Incorpora los garbanzos escurridos y cuece 8 min con un poco de agua.','Chafa algunos garbanzos para espesar y facilitar la masticación.']),
   R('lentejas_verduras','Lentejas estofadas con verduras','🫘','L','legumbre','patata',45,{taper:true,freeze:true,tip:SAL},

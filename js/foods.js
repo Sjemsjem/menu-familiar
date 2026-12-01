@@ -1,5 +1,6 @@
 // Tabla de alimentos: nutrición por 100 g (valores orientativos de tablas de composición),
-// formato de envase "producto tipo" y precio ESTIMADO editable por la familia.
+// formato de envase "producto tipo" de Mercadona y precio ESTIMADO editable por la familia.
+import { PRODUCTS } from './products.js';
 export const SECTIONS = ['Frutas y verduras', 'Carnicería', 'Pescadería', 'Huevos y lácteos', 'Despensa', 'Panadería', 'Congelados'];
 const FV = 'Frutas y verduras', CA = 'Carnicería', PE = 'Pescadería', HL = 'Huevos y lácteos', DE = 'Despensa', PA = 'Panadería', CO = 'Congelados';
 const A = [1,2,3,4,5,6,7,8,9,10,11,12];
@@ -82,6 +83,8 @@ export const FOODS_LIST = [
   F('verdura_mix','Verdura variada','🥗','','verdura',35,2.5,.3,6,2.5,.8,40,0,'',0,{school:true}),
 ];
 export const FOODS = Object.fromEntries(FOODS_LIST.map(f => [f.id, f]));
+// Producto real de Mercadona: sustituye el envase y el precio genéricos
+for (const f of FOODS_LIST) { const pr = PRODUCTS[f.id]; if (pr) { f.prod = pr; f.pack = { g: pr.g, label: pr.n }; f.price = pr.price; } }
 export const FRUIT_ORDER = ['mandarina','naranja','manzana','pera','kiwi','fresas','melocoton','uvas','melon','platano'];
 export const inSeason = (id, month) => { const f = FOODS[id]; return !f?.season || f.season.length === 12 || f.season.includes(month); };
 export const isSeasonal = id => { const f = FOODS[id]; return !!f?.season && f.season.length < 12; };
@@ -89,3 +92,5 @@ export function seasonalFruits(month, n = 3) {
   const inS = FRUIT_ORDER.filter(id => id !== 'platano' && inSeason(id, month)).slice(0, n);
   return inS.length >= 2 ? inS : [...inS, 'platano', 'manzana'].filter((v, i, a) => a.indexOf(v) === i).slice(0, Math.max(2, inS.length + 1));
 }
+// Enlace de búsqueda del producto (siempre funciona; Mercadona exige elegir código postal en su web)
+export const mercadonaSearch = name => 'https://www.google.com/search?q=' + encodeURIComponent('site:tienda.mercadona.es ' + name);

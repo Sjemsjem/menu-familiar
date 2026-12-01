@@ -1,4 +1,4 @@
-// Motor: nutrición, generación del menú de 14 días, sugerencias, lista de la compra, costes, avisos.
+// Motor: nutrición, generación del menú de 14 días, sugerencias, lista de la compra, costes y avisos.
 import { FOODS, inSeason, isSeasonal, seasonalFruits } from './foods.js';
 import { RECIPES, RECIPES_BY_ID } from './recipes.js';
 import { resolveDish } from './dishes.js';
@@ -38,7 +38,6 @@ export function recipeIngsFor(r, who, S, withDessert = true) {
 }
 export const recipeNutr = (r, who, S, dessert = true) => nutrOfIngs(recipeIngsFor(r, who, S, dessert));
 export const vegGrams = r => r.ings.reduce((s, [id, g]) => s + (FOODS[id]?.grp === 'verdura' ? g : 0), 0);
-export function recipeGroups(r) { const g = new Set([r.main]); if (r.red) g.add('red'); if (vegGrams(r) >= 80) g.add('verdura'); return g; }
 export function schoolDay(menus, date) { return menus?.[date.slice(0, 7)]?.days?.[date] || null; }
 export function schoolLunch(day) {
   if (!day || day.kind !== 'school') return null;
@@ -65,7 +64,7 @@ export function weeklyTallies(plan, menus, skip) {
 }
 function seasonScore(r, month) { const s = r.ings.filter(([id]) => isSeasonal(id)); if (!s.length) return 0; return s.reduce((a, [id]) => a + (inSeason(id, month) ? 1 : -1.5), 0) / s.length; }
 export function ratingOf(ratings, id) { const x = ratings?.[id]; if (!x) return { kid: 0, adults: 0 }; const ad = [x.a, x.b].filter(Boolean); return { kid: x.kid || 0, adults: ad.length ? ad.reduce((s, v) => s + v, 0) / ad.length : 0 }; }
-// Puntúa una receta como cena/comida del niño. Devuelve {s, why[]}
+// Puntúa una receta como comida/cena del niño. Devuelve {s, why[]}
 export function scoreKid(r, c) {
   let s = 0; const why = [];
   const last = c.used.get(r.id);
@@ -110,10 +109,8 @@ export function buildPlan({ start, n = 14, menus = {}, ratings = {}, settings, p
   }
   const used = new Map(); const tallies = {};
   const tallyOf = date => tallies[weekKey(date)] || (tallies[weekKey(date)] = emptyTally());
-  // el menú escolar cuenta desde el principio
   dates.forEach(date => { const sl = schoolLunch(schoolDay(menus, date)); if (sl) tallyAddSchool(tallyOf(date), sl); });
   const reg = (date, i, slot, r, countTally) => { used.set(r.id, i); if (countTally) tallyAddRecipe(tallyOf(date), r); };
-  // cuenta antes las comidas bloqueadas
   dates.forEach((date, i) => { for (const slot of Object.keys(days[date].meals)) { const r = RECIPES_BY_ID[days[date].meals[slot].r]; reg(date, i, slot, r, slot === 'kl' || slot === 'kd'); } });
   const pick = (pool, ctxBase, fn) => { let best = null; for (const r of pool) { const sc = fn(r, ctxBase); if (!best || sc.s > best.sc.s) best = { r, sc }; } return best?.r; };
   dates.forEach((date, i) => {
@@ -134,7 +131,6 @@ export function buildPlan({ start, n = 14, menus = {}, ratings = {}, settings, p
   const byWeek = {}; dates.forEach((d, i) => { (byWeek[weekKey(d)] ||= []).push([d, i]); });
   for (const wk of Object.keys(byWeek)) {
     const list = byWeek[wk]; const lunchDays = list.filter(([d]) => dow(d) <= 5 && !days[d].adultsHome && !days[d].meals.al);
-    // los días con comida en casa sin kl (cole abierto pero adultos en casa) se resuelven como "otro"
     const leftoverDays = [];
     if (S.leftovers) for (const w of [3, 5, 2, 4, 1]) { if (leftoverDays.length >= 2) break; const e = lunchDays.find(([d]) => dow(d) === w); if (!e) continue; const prevD = addDays(e[0], -1); const pr = days[prevD]?.meals?.ad; if (pr && RECIPES_BY_ID[pr.r].taper) leftoverDays.push(e[0]); }
     for (const d of leftoverDays) { const pr = days[addDays(d, -1)].meals.ad; days[d].meals.al = { r: pr.r, src: 'sobras', from: addDays(d, -1) }; }
@@ -149,7 +145,6 @@ export function buildPlan({ start, n = 14, menus = {}, ratings = {}, settings, p
       neighbor.clear(); neighbor.add(r.main); idx += cover.length;
     }
   }
-  // lo que quede sin comida adulta (p. ej. cole abierto pero adultos en casa)
   dates.forEach((date, i) => { const day = days[date]; if (!day.meals.al && day.adultsHome) { const r = pick(RECIPES.filter(x => kindOK(x, 'L')), { month: monthOf(date), used, dayIdx: i, ratings, rand }, scoreAdultLunch); day.meals.al = { r: r.id, src: 'otro' }; used.set(r.id, i); } });
   return { id: start, start, n, days, seed: variation, v: 1, createdAt: Date.now() };
 }
@@ -201,8 +196,14 @@ export function planRequirements(plan, settings) {
   }
   return need;
 }
-export const priceOf = (id, prices) => prices?.[id]?.price ?? FOODS[id]?.price ?? 0;
-export function packPriceOf(id, prices) { return priceOf(id, prices); }
+// Producto real de Mercadona para un ingrediente, con las correcciones de la familia (Más → Precios) aplicadas
+export function packOf(id, prices) {
+  const f = FOODS[id]; if (!f) return { name: id, g: 1, price: 0, url: null, v: false, loose: false, d: '' };
+  const base = f.prod || { n: f.pack.label, g: f.pack.g, price: f.price, v: false, d: 'sin dato' }; const o = prices?.[id] || {};
+  return { name: base.n, g: base.g, price: o.price ?? base.price, url: base.url || null, v: o.price != null ? true : base.v, loose: !!base.loose, d: o.price != null ? 'tu precio' : base.d };
+}
+export const priceOf = (id, prices) => packOf(id, prices).price;
+const kgText = g => g >= 1000 ? `${(g / 1000).toLocaleString('es-ES', { maximumFractionDigits: 2 })} kg` : `${Math.round(g)} g`;
 export function buildShopping(plan, pantry, settings, prices) {
   const S = settingsOf(settings); const need = planRequirements(plan, S); const month = monthOf(plan.start);
   if (need.fruta) { const fr = seasonalFruits(month, 3); for (const id of fr) need[id] = (need[id] || 0) + need.fruta / fr.length; delete need.fruta; }
@@ -210,13 +211,24 @@ export function buildShopping(plan, pantry, settings, prices) {
   for (const [id, g] of Object.entries(need)) {
     const f = FOODS[id]; if (!f || f.school) continue; if (f.staple && !S.includeStaples) continue;
     const have = pantry?.[id]?.g || 0; const buy = Math.max(0, g - have); if (buy < 1) continue;
-    const packs = Math.max(1, Math.ceil((buy - 0.0001) / f.pack.g)); const price = priceOf(id, prices);
-    items.push({ foodId: id, key: `m_${plan.id}_${id}`, name: f.name, emoji: f.emoji, section: f.sect, need: Math.round(g), have: Math.round(have), buy: Math.round(buy), packs, packLabel: f.pack.label, packG: f.pack.g, price, cost: packs * price, unitG: f.unitG || 0, seasonal: isSeasonal(id) && inSeason(id, month) });
+    const pk = packOf(id, prices); const packs = Math.max(1, Math.ceil((buy - 0.0001) / pk.g)); const price = pk.price;
+    const unit = f.unitG ? ` (≈ ${Math.ceil(buy / f.unitG)} uds)` : '';
+    items.push({ foodId: id, key: `m_${plan.id}_${id}`, name: f.name, emoji: f.emoji, section: f.sect, need: Math.round(g), have: Math.round(have), buy: Math.round(buy), packs, packG: pk.g, prod: pk.name, price, cost: packs * price, loose: pk.loose, url: pk.url, verified: pk.v, seasonal: isSeasonal(id) && inSeason(id, month),
+      ql: pk.loose ? kgText(packs * pk.g) : `${packs} x`, qty: pk.loose ? `≈ ${kgText(packs * pk.g)}, a peso${unit}` : `${packs} ${packs === 1 ? 'envase' : 'envases'}${unit}` });
   }
   return items;
 }
-export const qtyText = it => { const u = it.unitG ? ` (≈ ${Math.ceil(it.buy / it.unitG)} uds)` : ''; return `${it.packs} × ${it.packLabel}${u}`; };
 export const needText = it => `${it.need >= 1000 ? (it.need / 1000).toFixed(2).replace('.', ',') + ' kg' : it.need + ' g'} necesarios${it.have ? `, ${it.have} g en despensa` : ''}`;
+// Una línea de texto por artículo, pensada para pegarla en la lista de la compra de Alexa: «2 x Leche entera Hacendado (1 L)»
+export function shopLine(it) {
+  const q = String(it.ql || (it.src === 'manual' ? it.qty : '') || '').trim(), n = String(it.prod || it.name || '').trim();
+  return [q, n].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+}
+export function alexaLines(items, sections) {
+  const order = s => { const i = sections.indexOf(s); return i < 0 ? 99 : i; };
+  const lines = items.filter(i => !i.checked).sort((a, b) => order(a.section) - order(b.section) || String(a.name).localeCompare(String(b.name), 'es')).map(shopLine).filter(Boolean);
+  return [...new Set(lines)];
+}
 export function planCosts(plan, settings, prices) {
   const S = settingsOf(settings); let theory = 0; const perDay = {};
   for (const [date, day] of Object.entries(plan.days)) { let c = 0;
@@ -224,22 +236,28 @@ export function planCosts(plan, settings, prices) {
     perDay[date] = c; theory += c; }
   const shopping = buildShopping(plan, {}, S, prices); return { theory, perDay, purchase: shopping.reduce((s, i) => s + i.cost, 0) };
 }
-export function ingsCost(ings, prices) { let c = 0; for (const [id, g] of ings) { const f = FOODS[id]; if (!f || f.school) continue; c += g * priceOf(id, prices) / f.pack.g; } return c; }
+export function ingsCost(ings, prices) { let c = 0; for (const [id, g] of ings) { const f = FOODS[id]; if (!f || f.school) continue; const pk = packOf(id, prices); c += g * pk.price / pk.g; } return c; }
 export const recipeCost = (r, who, S, prices) => ingsCost(recipeIngsFor(r, who, S), prices);
 
-// ---------- Avisos dentro de la app ----------
-export function alertsFor(plan, todayStr, shoppingMenuPending = 0) {
+// ---------- Preparaciones y avisos ----------
+// Lo que hay que hacer HOY para que mañana salga bien (descongelar, remojar) y las sesiones de batch cooking de hoy o mañana
+export function prepsFor(plan, todayStr) {
   const out = []; if (!plan) return out; const tomorrow = addDays(todayStr, 1);
   const tm = plan.days[tomorrow];
-  if (tm?.meals?.al?.src === 'batch') { const r = RECIPES_BY_ID[tm.meals.al.r]; if (frozenLunch(tomorrow, r) && r.freeze) out.push({ id: `thaw_${tomorrow}`, type: 'descongelar', icon: '🧊', text: `Saca del congelador el táper de mañana: ${r.name}.`, date: todayStr }); }
+  if (tm?.meals?.al?.src === 'batch') { const r = RECIPES_BY_ID[tm.meals.al.r]; if (r && frozenLunch(tomorrow, r) && r.freeze) out.push({ id: `thaw_${tomorrow}`, type: 'descongelar', icon: '🧊', text: `Saca del congelador el táper de mañana: ${r.name}.`, short: `Sacar del congelador: ${r.name}` }); }
   for (const [d, day] of Object.entries(plan.days)) for (const slot of ['kl', 'kd', 'al', 'ad']) { const m = day.meals[slot]; if (!m) continue; const r = RECIPES_BY_ID[m.r];
     const cookDate = slot === 'al' && m.src === 'batch' ? m.batch : slot === 'al' && m.src === 'sobras' ? m.from : d; // cuándo se cocina de verdad
-    if (r?.soak && cookDate === tomorrow) out.push({ id: `soak_${cookDate}_${r.id}`, type: 'remojo', icon: '💧', text: `Esta noche: pon los garbanzos en remojo (${r.name}, se cocina mañana).`, date: todayStr }); }
+    if (r?.soak && cookDate === tomorrow) out.push({ id: `soak_${cookDate}_${r.id}`, type: 'remojo', icon: '💧', text: `Esta noche: pon los garbanzos en remojo (${r.name}, se cocina mañana).`, short: `Poner garbanzos en remojo esta noche (${r.name})` }); }
+  out.splice(0, out.length, ...out.filter((o, i, a) => a.findIndex(x => x.id === o.id) === i));   // sin repetidos
   for (const b of batchesOf(plan)) {
     const names = b.items.map(i => RECIPES_BY_ID[i.r].name).join(', ');
-    if (b.date === todayStr) out.push({ id: `batch_${b.date}`, type: 'batch', icon: '👩‍🍳', text: `Hoy toca batch cooking: ${names}.`, date: todayStr, link: `#batch/${b.date}` });
-    else if (b.date === tomorrow) out.push({ id: `batch_${b.date}`, type: 'batch', icon: '👩‍🍳', text: `Mañana toca batch cooking: ${names}.`, date: todayStr, link: `#batch/${b.date}` });
+    if (b.date === todayStr) out.push({ id: `batch_${b.date}`, type: 'batch', icon: '👩‍🍳', text: `Hoy toca batch cooking: ${names}.`, short: `Hoy batch cooking: ${names}`, link: `#batch/${b.date}` });
+    else if (b.date === tomorrow) out.push({ id: `batch_${b.date}`, type: 'batch', icon: '👩‍🍳', text: `Mañana toca batch cooking: ${names}.`, short: `Mañana batch cooking: ${names}`, link: `#batch/${b.date}` });
   }
+  return out;
+}
+export function alertsFor(plan, todayStr, shoppingMenuPending = 0) {
+  const out = prepsFor(plan, todayStr).map(a => ({ ...a, date: todayStr })); if (!plan) return out;
   const dd = diffDays(todayStr, plan.start); if (dd >= 0 && dd <= 2 && shoppingMenuPending > 0) out.push({ id: `shop_${plan.id}`, type: 'compra', icon: '🛒', text: `El menú empieza ${dd === 0 ? 'hoy' : dd === 1 ? 'mañana' : 'pasado mañana'} y quedan ${shoppingMenuPending} artículos por comprar.`, date: todayStr, link: '#compra' });
   return out;
 }

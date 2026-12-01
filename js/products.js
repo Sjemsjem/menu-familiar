@@ -1,6 +1,4 @@
-// Catálogo de PRODUCTOS REALES de Mercadona para cada ingrediente (actualización 1.0.1).
-// Se carga antes que la aplicación y sustituye el envase y el precio genéricos de cada alimento por el producto real.
-//
+// Catálogo de PRODUCTOS REALES de Mercadona para cada ingrediente (solo datos, sin dependencias).
 // Fuente: precios de la tienda online de Mercadona recogidos por comparadores públicos (RadarSuper, PrecioCesta,
 // FACUA, Cestio, Findit…), consultados entre septiembre y el 27-nov-2026. Mercadona no publica una API oficial,
 // así que los precios pueden variar según el código postal y cambian con frecuencia. Corrígelos en Más → Precios.
@@ -8,8 +6,6 @@
 // Campos: n = nombre del producto · g = gramos por unidad de compra · price = € por unidad de compra
 //         url = ficha en tienda.mercadona.es (solo si se ha comprobado) · v = formato y precio comprobados
 //         loose = se vende a peso (g = tramo de compra y price = precio de ese tramo) · d = fecha del dato
-import { FOODS } from './foods.js';
-
 const P = (n, g, price, o = {}) => ({ n, g, price, v: true, d: 'nov-2026', ...o });
 const kg = (n, perKg, step, o = {}) => P(n, step, +(perKg * step / 1000).toFixed(3), { loose: true, ...o });
 const U = (n, g, price, o = {}) => P(n, g, price, { v: false, d: 'sin dato', ...o }); // sin verificar: pendiente de confirmar
@@ -80,13 +76,3 @@ export const PRODUCTS = {
   pan: U('Barra de pan', 400, 0.6),
   masa_pizza: P('Masa fresca pizza Hacendado (560 g)', 560, 2.20, { url: T + '13985/masa-fresca-pizza-hacendado' }),
 };
-
-const fmtStep = g => g >= 1000 ? `${g / 1000} kg` : `${g} g`;
-let applied = 0;
-for (const [id, p] of Object.entries(PRODUCTS)) {
-  const f = FOODS[id];
-  if (!f) { console.warn('products.js: ingrediente desconocido', id); continue; }
-  const label = p.n + (p.loose ? ` (a peso, ${fmtStep(p.g)})` : '') + (p.v ? '' : ' ⚠ por confirmar');
-  f.prod = p; f.pack = { g: p.g, label }; f.price = p.price; applied++;
-}
-export const PRODUCTS_APPLIED = applied;

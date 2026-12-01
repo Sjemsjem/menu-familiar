@@ -1,5 +1,5 @@
 // Utilidades generales: fechas, formato, números pseudoaleatorios
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '2.0.0';
 export const pad = n => String(n).padStart(2, '0');
 export const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d, 12); };
@@ -22,6 +22,7 @@ export function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i
 export function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 export const clone = o => JSON.parse(JSON.stringify(o));
 export const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+export const ellip = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
 export function deepMerge(a, b) {
   if (b === null || typeof b !== 'object' || Array.isArray(b)) return b;
   const out = (a && typeof a === 'object' && !Array.isArray(a)) ? { ...a } : {};
