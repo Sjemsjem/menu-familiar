@@ -1,0 +1,43 @@
+# Notificación diaria de Menú Familiar.
+# GitHub ejecuta esto cada pocos minutos por la mañana; el script decide a qué móviles les toca ya según la hora que eligió cada uno.
+# Horas en UTC: 04-09 UTC = 05:00-10:59 en Madrid en invierno y 06:00-11:59 en verano.
+# Se evita el minuto 0 porque es cuando GitHub va más cargado y retrasa los avisos.
+name: Notificación diaria
+on:
+  schedule:
+    - cron: '3,18,33,48 4-9 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Enviar ahora, sin esperar a la hora elegida (para probar)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: notificacion-diaria
+  cancel-in-progress: false
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar web-push
+        run: npm install --no-save --no-package-lock web-push@3
+      - name: Enviar notificaciones
+        run: node scripts/send-daily.mjs
+        env:
+          FAMILY_CODE: ${{ secrets.FAMILY_CODE }}
+          FORCE: ${{ inputs.force }}
+          PUSH_SUBJECT: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+      - name: Mantener activo el calendario
+        # GitHub desactiva los calendarios de repositorios públicos sin actividad en 60 días; esto intenta evitarlo (no está verificado)
+        continue-on-error: true
+        run: gh workflow enable notificacion-diaria.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
