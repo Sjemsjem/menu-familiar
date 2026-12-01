@@ -3,7 +3,7 @@
 //    y la app avisa con «Nueva versión instalada · Recargar»).
 //  · Funciona sin conexión.
 //  · Recibe la notificación diaria (Web Push) y la muestra.
-const VERSION = 'mf-2.0.0';
+const VERSION = 'mf-2.1.0';
 const CORE = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'firebase-config.js', 'js/app.js', 'js/util.js', 'js/foods.js', 'js/products.js', 'js/recipes.js', 'js/dishes.js', 'js/engine.js', 'js/notify.js', 'js/store.js', 'js/menu-import.js', 'js/ocr-core.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 // allSettled: si algún archivo opcional no existe, la instalación no falla. cache:'reload' evita copias antiguas del caché HTTP de GitHub Pages.
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => Promise.allSettled(CORE.map(u => c.add(new Request(u, { cache: 'reload' }))))).then(() => self.skipWaiting())); });
